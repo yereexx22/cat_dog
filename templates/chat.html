@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chatbot Gato vs Perro 🐾</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="chat-container">
+    <header class="chat-header">
+        <h1>Clasificador de Mascotas 🤖</h1>
+        <p>Sube una imagen de Gato o Perro</p>
+    </header>
+
+    <div id="chat-box" class="chat-box">
+      <div class="message bot welcome">
+        <div class="message-content">
+            <p>¡Hola! Estoy listo para diferenciar entre un gato y un perro. Sube tu foto para empezar.</p>
+        </div>
+      </div>
+    </div>
+    
+    <form id="upload-form" enctype="multipart/form-data">
+      
+      <label for="file-input" class="file-label">
+        <i class="fas fa-camera"></i> 
+        <span id="file-name">Seleccionar imagen...</span>
+      </label>
+      
+      <input type="file" name="file" id="file-input" accept="image/*" class="hidden-input">
+      
+      <button type="submit" id="send-button" disabled>
+          <i class="fas fa-paper-plane"></i>
+      </button>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("upload-form");
+    const chatBox = document.getElementById("chat-box");
+    const fileInput = document.getElementById("file-input");
+    const fileNameDisplay = document.getElementById("file-name");
+    const sendButton = document.getElementById("send-button");
+
+    // 1. Manejar la selección de archivo
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        // Muestra solo el nombre corto del archivo
+        fileNameDisplay.textContent = fileInput.files[0].name.length > 20 
+            ? fileInput.files[0].name.substring(0, 17) + '...' 
+            : fileInput.files[0].name;
+        sendButton.disabled = false;
+        sendButton.classList.add('active');
+      } else {
+        fileNameDisplay.textContent = 'Seleccionar imagen...';
+        sendButton.disabled = true;
+        sendButton.classList.remove('active');
+      }
+    });
+
+    // 2. Manejar el envío del formulario
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!fileInput.files.length) return;
+
+      const file = fileInput.files[0];
+      sendButton.disabled = true;
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        // Crear mensaje del usuario
+        const userMessage = document.createElement("div");
+        userMessage.className = "message user";
+        const messageContent = document.createElement("div");
+        messageContent.className = "message-content";
+
+        const img = document.createElement("img");
+        img.src = reader.result;
+        messageContent.appendChild(img);
+
+        userMessage.appendChild(messageContent);
+        chatBox.appendChild(userMessage);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        // Mostrar mensaje de "Analizando..."
+        const loadingMessage = document.createElement("div");
+        loadingMessage.className = "message bot loading";
+        loadingMessage.innerHTML = '<div class="message-content"><i class="fas fa-spinner fa-spin"></i> Analizando la imagen...</div>';
+        chatBox.appendChild(loadingMessage);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        // Enviar al servidor
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+          const response = await fetch("/predict", {
+            method: "POST",
+            body: formData
+          });
+
+          const data = await response.json();
+
+          // Crear mensaje de respuesta del bot
+          const botMessage = document.createElement("div");
+          botMessage.className = "message bot";
+
+          const botContent = document.createElement("div");
+          botContent.className = "message-content";
+          
+          // Opcionalmente: repetir la imagen en la respuesta del bot (si se desea)
+          // const botImg = document.createElement("img");
+          // botImg.src = reader.result;
+          // botContent.appendChild(botImg);
+
+          const botText = document.createElement("p");
+          botText.textContent = data.response;
+          botContent.appendChild(botText);
+
+          // Eliminar mensaje de carga y añadir la respuesta
+          chatBox.removeChild(loadingMessage);
+          botMessage.appendChild(botContent);
+          chatBox.appendChild(botMessage);
+
+        } catch (error) {
+          console.error('Error:', error);
+          const errorMessage = document.createElement("div");
+          errorMessage.className = "message bot error";
+          errorMessage.innerHTML = '<div class="message-content">❌ Error al comunicarse con el servidor.</div>';
+          chatBox.removeChild(loadingMessage);
+          chatBox.appendChild(errorMessage);
+        } finally {
+          chatBox.scrollTop = chatBox.scrollHeight;
+          // Resetear el input
+          fileInput.value = ''; 
+          fileNameDisplay.textContent = 'Seleccionar imagen...';
+          sendButton.classList.remove('active');
+          sendButton.disabled = true; 
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
